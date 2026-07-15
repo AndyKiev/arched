@@ -1,0 +1,127 @@
+networks:
+  arched:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.22.0.0/16
+
+services:
+  nginx:
+    build:
+      context: ./
+      dockerfile: ./Dockerfile
+    depends_on:
+      - backend
+      - frontend
+    networks:
+       arched:
+         ipv4_address: 172.22.0.4
+
+  redis:
+    image: redis:7
+    container_name: arched_redis
+    networks:
+      arched:
+        ipv4_address: 172.22.0.5
+    restart: always
+
+  backend:
+    &backend
+    build:
+      context: ./
+      dockerfile: ./backend/Dockerfile
+      args:
+        APP_HTTP_PROXY: ${APP_HTTP_PROXY}
+      extra_hosts:
+        - ${APP_EXTRA_HOST_PROXY}
+        - ${APP_EXTRA_HOST_LNVUAHQ}
+    extra_hosts:
+        - ${APP_EXTRA_HOST_PROXY}
+        - ${APP_EXTRA_HOST_LNVUAHQ}
+        - ${APP_EXTRA_HOST_LNVDC}
+    env_file:
+      - stack.env
+    environment:
+      - NO_PROXY=${APP_NO_PROXY}
+      - DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=true
+    volumes:
+      - .env:/app/backend/.env
+      - /mnt/archived/files:/data
+    networks:
+       arched:
+         ipv4_address: 172.22.0.2
+    ports:
+      - "${APP_PORT}:${APP_PORT}"
+
+  worker:
+    <<: *backend
+    container_name: arched_worker
+    ports: []
+    command: celery -A backend.worker.celery_app worker --loglevel=info --concurrency=4
+    volumes:
+      - .env:/app/backend/.env
+      - /mnt/archived/files:/data
+      - backend_data:/app/data
+    depends_on:
+      - redis
+    networks:
+      arched:
+        ipv4_address: 172.22.0.6
+    restart: always
+
+  beat:
+    <<: *backend
+    container_name: arched_beat
+    ports: []
+    command: celery -A backend.worker.celery_app beat --loglevel=info
+    volumes:
+      - .env:/app/backend/.env
+      - /mnt/archived/files:/data
+    depends_on:
+      - redis
+    networks:
+      arched:
+        ipv4_address: 172.22.0.7
+    restart: always
+
+  flower:
+    <<: *backend
+    container_name: arched_flower
+    command: celery -A backend.worker.celery_app flower --port=5555 --basic_auth=${APP_CONFIG_FLOWER_BASIC_AUTH}
+    ports:
+      - "5555:5555"
+    environment:
+      - NO_PROXY=${APP_NO_PROXY}
+      - FLOWER_UNAUTHENTICATED_API=True
+    volumes:
+      - .env:/app/backend/.env
+    depends_on:
+      - redis
+      - worker
+    networks:
+      arched:
+        ipv4_address: 172.22.0.8
+    restart: always
+
+  frontend:
+    build:
+      context: ./
+      dockerfile: ./frontend/Dockerfile
+      args:
+        APP_HTTP_PROXY: ${APP_HTTP_PROXY}
+        APP_HTTPS_PROXY: ${APP_HTTPS_PROXY}
+        APP_MODE: ${APP_MODE}
+        VITE_BACKEND_API_URL: http://${APP_VITE_BACKEND_API_URL}:${APP_PORT}
+      extra_hosts:
+         - ${APP_EXTRA_HOST_PROXY}
+    env_file:
+      - stack.env
+    environment:
+      - NO_PROXY=${APP_NO_PROXY}
+      - VITE_BACKEND_API_URL=http://${APP_VITE_BACKEND_API_URL}:${APP_PORT}
+    networks:
+        arched:
+          ipv4_address: 172.22.0.3
+
+volumes:
+  backend_data:

@@ -1,0 +1,39 @@
+[tool.poetry]
+name = "archive"
+version = "0.1.0"
+description = ""
+authors = ["Dmytro Sapsai <dsapsai@auchan.ua>"]
+readme = "README.md"
+package-mode = false
+
+[tool.poetry.dependencies]
+python = "^3.11"
+fastapi = "^0.116.2"
+uvicorn = {extras = ["standard"], version = "^0.35.0"}
+pydantic-settings = "^2.11.0"
+pyjwt = "^2.10.1"
+sqlalchemy = "^2.0.43"
+python-multipart = "^0.0.20"
+alembic = "^1.16.5"
+requests = "^2.32.5"
+orjson = "^3.11.3"
+oracledb = "^3.4.0"
+ldap3 = "^2.9.1"
+asyncssh = "^2.21.1"
+openpyxl = "^3.1.5"
+spire-doc-free = "^12.12.0"
+pandas = "^3.0.1"
+pypdf = "^6.9.0"
+xlsxwriter = "^3.2.9"
+weasyprint = "^68.1"
+celery = {extras = ["redis"], version = "^5.6.3"}
+flower = "^2.0.1"
+httpx = {extras = ["socks"], version = "^0.28.1"}
+aiofiles = "^25.1.0"
+
+[tool.poetry.group.dev.dependencies]
+black = "^24.8.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
